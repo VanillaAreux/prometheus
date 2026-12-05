@@ -2,7 +2,7 @@ import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/ches
 const $=id=>document.getElementById(id),game=new Chess(),pieces={wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
 const worker=new Worker("./engine-worker.js");
 let seq=0,pending=new Map(),mode="human",human="w",depth=4,selected=null,targets=[],flip=false,last=null,busy=false,timer=0,engineReady=false;
-worker.onmessage=e=>{const cb=pending.get(e.data.id);if(cb){pending.delete(e.data.id);cb(e.data);}};
+worker.onmessage=e=>{if(e.data.type==="ready"){engineReady=true;$("engineStatus").textContent="ENGINE READY";$("analysis").textContent="Prometheus engine loaded. You can play.";schedule();return;}if(e.data.type==="error"){const cb=pending.get(e.data.id);if(cb){pending.delete(e.data.id);cb({error:e.data.error});}$("engineStatus").textContent="ENGINE ERROR";$("analysis").textContent="Engine startup failed: "+e.data.error;return;}const cb=pending.get(e.data.id);if(cb){pending.delete(e.data.id);cb(e.data);}};
 worker.onerror=e=>{$("engineStatus").textContent="ENGINE UNAVAILABLE";$("analysis").textContent="The board is ready, but the engine could not start: "+(e.message||"worker error");};
 const search=(d=depth)=>new Promise(resolve=>{const id=++seq;pending.set(id,resolve);worker.postMessage({id,fen:game.fen(),depth:d});});
 function status(){if(game.isCheckmate())return "Checkmate — "+(game.turn()==="w"?"Black":"White")+" wins";if(game.isStalemate())return "Draw — stalemate";if(game.isThreefoldRepetition())return "Draw — repetition";if(game.isInsufficientMaterial())return "Draw — insufficient material";if(game.isDraw())return "Draw";return (game.turn()==="w"?"White":"Black")+" to move"+(game.isCheck()?" · Check":"");}
