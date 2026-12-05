@@ -168,12 +168,24 @@ int historyHeuristic[2][128][128]{};
 std::atomic<bool> stopSearch{false};std::atomic<uint64_t> nodes{0};
 std::chrono::steady_clock::time_point searchStart;int timeLimitMs=0;
 bool timeUp(){return stopSearch.load()||(timeLimitMs>0&&std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-searchStart).count()>=timeLimitMs);}
+bool insufficientMaterial(const Board& b){
+    int minors=0,bishops=0,bishopColor=-1;
+    for(int s=0;s<128;++s)if(on(s)){
+        int p=b.sq[s];if(!p)continue;
+        int t=p>6?p-6:p;
+        if(t==WP||t==WR||t==WQ)return false;
+        if(t==WB){++minors;++bishops;int c=(fileOf(s)+rankOf(s))&1;if(bishopColor==-1)bishopColor=c;else if(bishopColor!=c)return false;}
+        else if(t==WN)++minors;
+    }
+    return minors<=1||(bishops==minors&&bishops>0);
+}
 int qsearch(Board& b,int alpha,int beta,int ply){
     ++nodes;if((nodes.load()&1023)==0&&timeUp())return evaluate(b);
     bool check=inCheck(b,b.side);
+    auto moves=legal(b);
+    if(moves.empty())return check?-MATE+ply:0;
+    if(b.half>=100||insufficientMaterial(b))return 0;
     if(!check){int stand=evaluate(b);if(stand>=beta)return beta;if(stand>alpha)alpha=stand;}
-    auto moves=check?legal(b):pseudo(b);
-    if(check&&moves.empty())return -MATE+ply;
     std::vector<std::pair<int,Move>> candidates;
     for(auto m:moves)if(check||b.sq[m.to]||m.ep||m.promo){
         int victim=m.ep?(b.side==1?BP:WP):b.sq[m.to];
