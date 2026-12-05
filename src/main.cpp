@@ -178,11 +178,14 @@ void search(Board root,int depth,int movetime){
     if(!best.valid()){auto ms=legal(root);if(!ms.empty())best=ms[0];}
     std::cout<<"bestmove "<<(best.valid()?moveUci(best):"0000")<<std::endl;
 }
+#ifndef PROMETHEUS_WASM
 std::mutex outputMutex;
 std::thread worker;
 void stopWorker(){stopSearch=true;if(worker.joinable())worker.join();}
+#endif
 }
 
+#ifndef PROMETHEUS_WASM
 int main(){
     Board board;loadFen(board,START_FEN);std::string line;
     std::cout<<"info string Prometheus Chess Engine ready"<<std::endl;
@@ -211,3 +214,5 @@ int main(){
     }
     stopWorker();return 0;
 }
+
+#endif

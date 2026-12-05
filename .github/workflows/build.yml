@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
-  build:
+  native:
     strategy:
       matrix:
         os: [windows-latest, ubuntu-latest]
@@ -23,3 +23,15 @@ jobs:
           path: |
             build/prometheus
             build/Release/prometheus.exe
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build WebAssembly app
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" -w /src emscripten/emsdk:3.1.64 bash -lc "emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release && cmake --build build-web --parallel && cp build-web/prometheus.js web/prometheus.js && cp build-web/prometheus.wasm web/prometheus.wasm"
+      - name: Upload playable frontend
+        uses: actions/upload-artifact@v4
+        with:
+          name: prometheus-web
+          path: web/
