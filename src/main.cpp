@@ -136,34 +136,76 @@ uint64_t hashBoard(const Board& b){
 }
 int value(int p){static int v[]={0,100,320,335,500,900,0,100,320,335,500,900,0};return v[p];}
 int evaluate(const Board& b){
-    int score=0, phase=0;for(int s=0;s<128;++s)if(on(s)&&b.sq[s]){int p=b.sq[s],c=color(p),pt=p>6?p-6:p;int f=fileOf(s),r=rankOf(s);score+=c*value(p);
-        int center=7-(std::abs(3-f)+std::abs(3-r));if(pt==WN||pt==WB)score+=c*center*5;if(pt==WP)score+=c*((c==1?6-r:r-1)*5);if(pt==WQ||pt==WR||pt==WB||pt==WN)phase+=pt==WQ?4:pt==WR?2:1;
+    int score=0,bishops[2]={0,0},pawns[2][8]{},rooks[2][8]{};
+    for(int s=0;s<128;++s)if(on(s)&&b.sq[s]){
+        int p=b.sq[s],c=color(p),si=c==1?0:1,pt=p>6?p-6:p,f=fileOf(s),r=rankOf(s);
+        score+=c*value(p);
+        int center=7-(std::abs(3-f)+std::abs(3-r));
+        if(pt==WN)score+=c*center*7;
+        if(pt==WB){score+=c*center*5;++bishops[si];}
+        if(pt==WP){score+=c*((c==1?6-r:r-1)*7);++pawns[si][f];}
+        if(pt==WR)++rooks[si][f];
+        if(pt==WK){
+            int shield=0,forward=c==1?-1:1;
+            for(int df=-1;df<=1;++df){int ff=f+df,rr=r+forward;if(ff>=0&&ff<8&&rr>=0&&rr<8&&b.sq[rr*16+ff]==(c==1?WP:BP))++shield;}
+            score+=c*shield*9;
+        }
+    }
+    for(int si=0;si<2;++si){
+        int c=si==0?1:-1;if(bishops[si]>=2)score+=c*28;
+        for(int f=0;f<8;++f){
+            if(pawns[si][f]>1)score-=c*(pawns[si][f]-1)*13;
+            if(rooks[si][f]){bool own=pawns[si][f]>0,enemy=pawns[1-si][f]>0;if(!own&&!enemy)score+=c*22;else if(!own)score+=c*10;}
+            if(pawns[si][f]&&(f==0||pawns[si][f-1]==0)&&(f==7||pawns[si][f+1]==0))score-=c*11;
+        }
     }
     return b.side*score;
 }
 struct TTEntry{uint64_t key=0;int depth=-1,score=0,flag=0;Move best;};
 std::array<TTEntry,1<<20> tt;
+std::array<std::array<Move,2>,128> killers{};
+int historyHeuristic[2][128][128]{};
 std::atomic<bool> stopSearch{false};std::atomic<uint64_t> nodes{0};
 std::chrono::steady_clock::time_point searchStart;int timeLimitMs=0;
 bool timeUp(){return stopSearch.load()||(timeLimitMs>0&&std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-searchStart).count()>=timeLimitMs);}
 int qsearch(Board& b,int alpha,int beta,int ply){
-    ++nodes;if((nodes.load()&2047)==0&&timeUp())return evaluate(b);
-    int stand=evaluate(b);if(stand>=beta)return beta;if(stand>alpha)alpha=stand;
-    auto moves=pseudo(b);std::vector<std::pair<int,Move>> caps;
-    for(auto m:moves)if(b.sq[m.to]||m.ep||m.promo)caps.push_back({value(b.sq[m.to])+ (m.promo?800:0),m});
-    std::sort(caps.begin(),caps.end(),[](auto&a,auto&b){return a.first>b.first;});
-    for(auto &it:caps){Undo u;makeMove(b,it.second,u);if(inCheck(b,-b.side)){unmakeMove(b,it.second,u);continue;}int score=-qsearch(b,-beta,-alpha,ply+1);unmakeMove(b,it.second,u);if(score>=beta)return beta;if(score>alpha)alpha=score;}return alpha;
+    ++nodes;if((nodes.load()&1023)==0&&timeUp())return evaluate(b);
+    bool check=inCheck(b,b.side);
+    if(!check){int stand=evaluate(b);if(stand>=beta)return beta;if(stand>alpha)alpha=stand;}
+    auto moves=check?legal(b):pseudo(b);
+    if(check&&moves.empty())return -MATE+ply;
+    std::vector<std::pair<int,Move>> candidates;
+    for(auto m:moves)if(check||b.sq[m.to]||m.ep||m.promo){
+        int victim=m.ep?(b.side==1?BP:WP):b.sq[m.to];
+        candidates.push_back({value(victim)+(m.promo?800:0),m});
+    }
+    std::sort(candidates.begin(),candidates.end(),[](auto&a,auto&b){return a.first>b.first;});
+    for(auto &it:candidates){Undo u;makeMove(b,it.second,u);if(inCheck(b,-b.side)){unmakeMove(b,it.second,u);continue;}int score=-qsearch(b,-beta,-alpha,ply+1);unmakeMove(b,it.second,u);if(score>=beta)return beta;if(score>alpha)alpha=score;if(timeUp())break;}
+    return alpha;
 }
 int negamax(Board& b,int depth,int alpha,int beta,int ply){
-    if(timeUp())return evaluate(b);if(depth<=0)return qsearch(b,alpha,beta,ply);
+    if(timeUp())return evaluate(b);
+    if(depth<=0)return qsearch(b,alpha,beta,ply);
     ++nodes;int original=alpha;uint64_t key=hashBoard(b);TTEntry& e=tt[key%(1<<20)];Move ttMove;
     if(e.key==key){ttMove=e.best;if(e.depth>=depth){if(e.flag==0)return e.score;if(e.flag==1&&e.score<=alpha)return alpha;if(e.flag==2&&e.score>=beta)return beta;}}
-    auto moves=legal(b);if(moves.empty())return inCheck(b,b.side)?-MATE+ply:0;
-    auto scoreMove=[&](const Move&m){int s=0;if(m==ttMove)s+=1000000;if(b.sq[m.to]||m.ep)s+=10000+value(m.ep?(b.side==1?BP:WP):b.sq[m.to])-value(b.sq[m.from])/10;if(m.promo)s+=8000;return s;};
+    bool check=inCheck(b,b.side);if(check&&depth<64)++depth;
+    auto moves=legal(b);if(moves.empty())return check?-MATE+ply:0;
+    if(b.half>=100)return 0;
+    auto scoreMove=[&](const Move&m){
+        int s=0;if(m==ttMove)s+=1000000;bool capture=b.sq[m.to]||m.ep;
+        if(capture)s+=10000+value(m.ep?(b.side==1?BP:WP):b.sq[m.to])-value(b.sq[m.from])/10;
+        if(m.promo)s+=8000;
+        if(!capture&&!m.promo){int si=b.side==1?0:1;s+=historyHeuristic[si][m.from][m.to];if(ply<128&&m==killers[ply][0])s+=7000;else if(ply<128&&m==killers[ply][1])s+=6000;}
+        return s;
+    };
     std::stable_sort(moves.begin(),moves.end(),[&](const Move&a,const Move&c){return scoreMove(a)>scoreMove(c);});
     Move best=moves[0];int bestScore=-INF;
-    for(auto m:moves){Undo u;makeMove(b,m,u);int score=-negamax(b,depth-1,-beta,-alpha,ply+1);unmakeMove(b,m,u);
-        if(score>bestScore){bestScore=score;best=m;}if(score>alpha)alpha=score;if(alpha>=beta)break;if(timeUp())break;
+    for(auto m:moves){
+        bool quiet=!b.sq[m.to]&&!m.ep&&!m.promo;
+        Undo u;makeMove(b,m,u);int score=-negamax(b,depth-1,-beta,-alpha,ply+1);unmakeMove(b,m,u);
+        if(score>bestScore){bestScore=score;best=m;}if(score>alpha)alpha=score;
+        if(alpha>=beta){if(quiet&&ply<128){if(!(m==killers[ply][0])){killers[ply][1]=killers[ply][0];killers[ply][0]=m;}int si=b.side==1?0:1;historyHeuristic[si][m.from][m.to]=std::min(200000,historyHeuristic[si][m.from][m.to]+depth*depth*8);}break;}
+        if(timeUp())break;
     }
     if(!timeUp()){e.key=key;e.depth=depth;e.score=bestScore;e.best=best;e.flag=bestScore<=original?1:bestScore>=beta?2:0;}
     return bestScore;
@@ -193,7 +235,7 @@ int main(){
         std::istringstream in(line);std::string cmd;in>>cmd;
         if(cmd=="uci"){std::cout<<"id name Prometheus Chess Engine"<<std::endl<<"id author Prometheus Project"<<std::endl<<"option name Hash type spin default 16 min 1 max 1024"<<std::endl<<"uciok"<<std::endl;}
         else if(cmd=="isready")std::cout<<"readyok"<<std::endl;
-        else if(cmd=="ucinewgame"){stopWorker();loadFen(board,START_FEN);for(auto&e:tt)e=TTEntry{};}
+        else if(cmd=="ucinewgame"){stopWorker();loadFen(board,START_FEN);for(auto&e:tt)e=TTEntry{};for(auto&k:killers)k={};for(auto&side:historyHeuristic)for(auto&from:side)for(int&v:from)v=0;}
         else if(cmd=="stop"){stopWorker();}
         else if(cmd=="quit"){stopWorker();break;}
         else if(cmd=="position"){
