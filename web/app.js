@@ -18,5 +18,35 @@ async function bot(){if(busy||game.isGameOver()||!engineReady)return;busy=true;r
 async function hint(){if(busy||game.isGameOver()||!engineReady){$("analysis").textContent="The engine is still loading.";return;}busy=true;render();const r=await search();busy=false;if(r.error){$("analysis").textContent=r.error;}else{result(r);if(r.bestmove&&r.bestmove!=="0000"){selected=r.bestmove.slice(0,2);targets=[r.bestmove.slice(2,4)];}}render();}
 function start(){clearTimeout(timer);premove=null;tournament=null;game.reset();selected=null;targets=[];last=null;busy=false;mode=$("mode").value;human=$("color").value;depth=Number($("depth").value);$("analysis").textContent="New game ready.";render();schedule();}
 $("new").onclick=start;$("start").onclick=start;$("undo").onclick=()=>{if(busy)return;game.undo();if(mode==="human"&&game.history().length)game.undo();selected=null;targets=[];last=null;render();};$("flip").onclick=()=>{flip=!flip;render();};$("hint").onclick=hint;$("legal").onchange=render;$("depth").onchange=()=>depth=Number($("depth").value);$("mode").onchange=()=>{$("color").disabled=$("mode").value==="duel";};$("autoplay").onchange=()=>{if(mode==="duel")schedule();};$("boardStyle").onchange=()=>{document.documentElement.dataset.board=$("boardStyle").value;};$("pgn").onclick=async()=>{try{await navigator.clipboard.writeText(game.pgn());$("pgn").textContent="COPIED";}catch{$("pgn").textContent="COPY FAILED";}};
-render();$("engineStatus").textContent="LOADING ENGINE";worker.postMessage({type:"init",id:0});setTimeout(()=>{if(!engineReady&&$("engineStatus").textContent==="LOADING ENGINE"){$("engineStatus").textContent="ENGINE SLOW TO START";$("analysis").textContent="The WebAssembly engine has not responded yet. Check that prometheus.js and prometheus.wasm are both present in this folder.";}},10000);
+
+async function createTournament(){
+ if(!engineReady){$("tourneyStatus").textContent="Wait for Prometheus to finish loading.";return;}
+ clearTimeout(timer);const count=Number($("tourneyBots").value),humanEvent=$("tourneyFormat").value==="human";
+ const names=Array.from({length:count},(_,i)=>"Prometheus "+(i+1));if(humanEvent)names.unshift("You");
+ const standings=names.map(name=>({name,points:0,w:0,d:0,l:0}));
+ const games=[];for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++)games.push([i,j]);
+ tournament={names,standings,games,index:0,humanEvent,active:false};
+ $("tourneyStatus").textContent="Tournament created · "+names.length+" entrants · "+games.length+" games.";
+ renderStandings();
+ if(humanEvent){const [a,b]=games[0];tournament.active=true;mode="human";human="w";game.reset();$("mode").value="human";$("color").value="w";$("analysis").textContent="Tournament game 1: You vs "+names[b]+". Finish the game to record the result.";render();return;}
+ runTournamentGame();
+}
+function renderStandings(){
+ const el=$("standings");el.replaceChildren();if(!tournament)return;
+ tournament.standings.slice().sort((a,b)=>b.points-a.points).forEach((s,i)=>{const row=document.createElement("div");row.className="move";row.innerHTML="<span>"+(i+1)+".</span><b></b><span></span>";row.children[1].textContent=s.name;row.children[2].textContent=s.points+" pts";el.append(row);});
+}
+async function runTournamentGame(){
+ if(!tournament||tournament.humanEvent)return;
+ while(tournament.index<tournament.games.length){
+  const [a,b]=tournament.games[tournament.index++];game.reset();let guard=0;
+  while(!game.isGameOver()&&guard++<220){const r=await search(Math.min(depth,4));if(r.error||!r.bestmove||r.bestmove==="0000")break;const u=r.bestmove;try{game.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||"q"});}catch{break;}}
+  const result=game.isDraw()?0.5:game.turn()==="w"?0:1;
+  if(result===0.5){tournament.standings[a].points+=1;tournament.standings[b].points+=1;tournament.standings[a].d++;tournament.standings[b].d++;}
+  else{const winner=result===1?a:b,loser=winner===a?b:a;tournament.standings[winner].points+=3;tournament.standings[winner].w++;tournament.standings[loser].l++;}
+  $("tourneyStatus").textContent="Completed "+tournament.index+" / "+tournament.games.length+" games.";renderStandings();
+ }
+ $("tourneyStatus").textContent="Tournament complete · final standings above.";
+}
+$("tourneyStart").onclick=createTournament;
+\nrender();$("engineStatus").textContent="LOADING ENGINE";worker.postMessage({type:"init",id:0});setTimeout(()=>{if(!engineReady&&$("engineStatus").textContent==="LOADING ENGINE"){$("engineStatus").textContent="ENGINE SLOW TO START";$("analysis").textContent="The WebAssembly engine has not responded yet. Check that prometheus.js and prometheus.wasm are both present in this folder.";}},10000);
 const themeButton=$("themeToggle");function setTheme(theme){document.documentElement.dataset.theme=theme;themeButton.textContent=theme==="dark"?"LIGHT MODE":"DARK MODE";}setTheme("dark");themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
