@@ -39,3 +39,8 @@ footer a,.cardhead button,.cardhead small{color:#b8d3bd}
 :root[data-theme="light"] footer a,:root[data-theme="light"] .cardhead button,:root[data-theme="light"] .cardhead small{color:var(--green)}
 :root[data-theme="light"] .theme-toggle{background:#e9ece5;border-color:#c9cec4;color:#26372b}
 @media(max-width:760px){.header-tools{gap:7px}.theme-toggle{padding:7px 8px;font-size:8px}#engineStatus{font-size:8px}}\n/* Chess.com-inspired board interaction and crisp SVG piece rendering */\n.piece{display:block;width:88%;height:88%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 1px 1px #0005)}.sq{touch-action:manipulation}.sq:hover{filter:none!important}.sq:active{filter:none!important}.sq.sel{box-shadow:inset 0 0 0 4px #e5bd50}.sq.last{background-image:linear-gradient(#e5bd504d,#e5bd504d)}.board{border:0;border-radius:2px;box-shadow:0 5px 18px #0005;overflow:hidden}.sq.light{background:var(--board-light)}.sq.dark{background:var(--board-dark)}.piece.w,.piece.b{color:initial;text-shadow:none}
+/* Board squares never change color on pointer hover; only game-state markers do. */
+.sq:hover,.sq:hover:not(:disabled),.sq:active{background-color:inherit!important;background-image:inherit!important;filter:none!important;border-color:transparent!important}
+.sq.light:hover,.sq.light:active{background-color:var(--board-light)!important}
+.sq.dark:hover,.sq.dark:active{background-color:var(--board-dark)!important}
+.sq.sel:hover{box-shadow:inset 0 0 0 4px #e5bd50}
