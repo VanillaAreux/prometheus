@@ -4,7 +4,7 @@ extern "C" {
 const char* prometheus_bestmove(const char* fen,int depth){
     static std::string result;Board board;
     if(!fen||!loadFen(board,fen)){result="0000";return result.c_str();}
-    stopSearch=false;nodes=0;timeLimitMs=0;searchStart=std::chrono::steady_clock::now();Move best;
+    stopSearch=false;nodes=0;timeLimitMs=1800;searchStart=std::chrono::steady_clock::now();Move best;
     for(int d=1;d<=std::clamp(depth,1,12);++d){negamax(board,d,-INF,INF,0);auto key=hashBoard(board);const auto&e=tt[key%(1<<20)];if(e.key==key&&e.best.valid())best=e.best;}
     result=best.valid()?moveUci(best):"0000";return result.c_str();
 }
