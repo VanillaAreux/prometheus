@@ -170,7 +170,7 @@ int negamax(Board& b,int depth,int alpha,int beta,int ply){
 }
 std::string pvLine(Board b,int maxPly=12){std::string out;for(int i=0;i<maxPly;++i){auto k=hashBoard(b);auto&e=tt[k%(1<<20)];if(e.key!=k||!e.best.valid())break;auto ms=legal(b);auto it=std::find(ms.begin(),ms.end(),e.best);if(it==ms.end())break;if(!out.empty())out+=' ';out+=moveUci(*it);Undo u;makeMove(b,*it,u);}return out;}
 void search(Board root,int depth,int movetime){
-    stopSearch=false;nodes=0;timeLimitMs=movetime;searchStart=std::chrono::steady_clock::now();Move best;int bestScore=0;
+    nodes=0;timeLimitMs=movetime;searchStart=std::chrono::steady_clock::now();Move best;int bestScore=0;
     for(int d=1;d<=depth&&!timeUp();++d){int score=negamax(root,d,-INF,INF,0);if(timeUp())break;uint64_t n=nodes.load();auto ms=std::max<int64_t>(1,std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-searchStart).count());
         auto k=hashBoard(root);auto&e=tt[k%(1<<20)];if(e.key==k&&e.best.valid())best=e.best;bestScore=score;
         std::cout<<"info depth "<<d<<" score cp "<<score<<" nodes "<<n<<" time "<<ms<<" nps "<<(n*1000/ms)<<" pv "<<pvLine(root)<<std::endl;
@@ -206,7 +206,7 @@ int main(){
         else if(cmd=="go"){
             stopWorker();int depth=8,movetime=0;std::string token;
             while(in>>token){if(token=="depth")in>>depth;else if(token=="movetime")in>>movetime;else if(token=="infinite"){depth=64;}}
-            Board copy=board;worker=std::thread(search,copy,std::clamp(depth,1,64),std::max(0,movetime));
+            stopSearch=false;Board copy=board;worker=std::thread(search,copy,std::clamp(depth,1,64),std::max(0,movetime));
         }
         else if(cmd=="d"){
             for(int r=0;r<8;++r){for(int f=0;f<8;++f)std::cout<<pieceChar(board.sq[r*16+f])<<' ';std::cout<<std::endl;}
