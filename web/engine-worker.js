@@ -7,7 +7,7 @@ async function loadEngine(){
    const factory=self.createPrometheusModule;
    if(typeof factory!=="function")throw Error("WASM loader did not expose createPrometheusModule");
    const mod=await factory({locateFile:f=>new URL(f,self.location.href).href});
-   for(const fn of ["prometheus_bestmove","prometheus_evaluate","prometheus_nodes"])if(!mod._[fn]&&!mod["_"+fn])throw Error("Missing engine export: "+fn);
+   for(const fn of ["prometheus_bestmove","prometheus_evaluate","prometheus_nodes"])if(!mod["_"+fn])throw Error("Missing engine export: "+fn);
    return mod;
   }catch(e){modulePromise=null;throw e;}
  })();
