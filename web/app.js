@@ -11,7 +11,7 @@ function render(){const el=$("board");if(!el)return;el.replaceChildren();const f
 function click(s){if(game.isGameOver()||mode==="duel")return;if(busy||(mode==="human"&&game.turn()!==human)){if(mode==="human"&&busy&&game.turn()!==human){if(selected){premove={from:selected,to:s};selected=null;targets=[];}else if(game.get(s)?.color===human){selected=s;targets=[];}render();}return;}const p=game.get(s);if(selected){const ms=game.moves({square:selected,verbose:true}).filter(m=>m.to===s);if(ms.length){if(ms.some(m=>m.flags.includes("p"))){promote(selected,s);return;}move({from:selected,to:s});return;}}if(p&&p.color===game.turn()){selected=s;targets=game.moves({square:s,verbose:true}).map(m=>m.to);render();}else{selected=null;targets=[];render();}}
 function promote(from,to){$("promos").replaceChildren();for(const q of ["q","r","b","n"]){const b=document.createElement("button");b.type="button";b.textContent=({q:"♕",r:"♖",b:"♗",n:"♘"})[q];b.onclick=()=>{$("promotion").classList.add("hidden");move({from,to,promotion:q});};$("promos").append(b);} $("promotion").classList.remove("hidden");}
 $("cancel").onclick=()=>$("promotion").classList.add("hidden");
-function move(m){try{const x=game.move(m);if(!x)return;last={from:x.from,to:x.to};moveAnim={from:x.from,to:x.to};selected=null;targets=[];render();setTimeout(()=>{moveAnim=null;render();},260);schedule();}catch(e){console.warn(e);}}
+function move(m){try{const x=game.move(m);if(!x)return;last={from:x.from,to:x.to};moveAnim={from:x.from,to:x.to};selected=null;targets=[];render();setTimeout(()=>{moveAnim=null;render();},260);if(game.isGameOver())finishHumanTournamentGame();else schedule();}catch(e){console.warn(e);}}
 function schedule(){clearTimeout(timer);if(game.isGameOver()||mode==="analysis"||!engineReady)return;if(mode==="duel"||(mode==="human"&&game.turn()!==human))if(mode!=="duel"||$("autoplay").checked)timer=setTimeout(bot,mode==="duel"?450:180);}
 function result(r){const v=r.evaluation/100,t=(v>=0?"+":"")+v.toFixed(2);$("eval").textContent=t;$("score").textContent=t;$("nodes").textContent=Number(r.nodes).toLocaleString();$("depthLabel").textContent="DEPTH "+r.depth;$("analysis").textContent="Depth "+r.depth+" · "+Number(r.nodes).toLocaleString()+" nodes · best move "+(r.bestmove||"none")+". ";}
 async function bot(){if(busy||game.isGameOver()||!engineReady)return;busy=true;render();const r=await search();busy=false;if(r.error){$("analysis").textContent=r.error;render();return;}result(r);if(r.bestmove&&r.bestmove!=="0000"){const u=r.bestmove;try{const x=game.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(x){last={from:x.from,to:x.to};moveAnim={from:x.from,to:x.to};if(premove&&game.turn()===human){const pm=premove;premove=null;try{const px=game.move({from:pm.from,to:pm.to,promotion:"q"});if(px)last={from:px.from,to:px.to};}catch{} }}}catch(e){console.error(e);}}render();schedule();}
@@ -28,10 +28,24 @@ async function createTournament(){
  tournament={names,standings,games,index:0,humanEvent,active:false};
  $("tourneyStatus").textContent="Tournament created · "+names.length+" entrants · "+games.length+" games.";
  renderStandings();
- if(humanEvent){const [a,b]=games[0];tournament.active=true;mode="human";human="w";game.reset();$("mode").value="human";$("color").value="w";$("analysis").textContent="Tournament game 1: You vs "+names[b]+". Finish the game to record the result.";render();return;}
+ if(humanEvent){tournament.games=games.filter(([a,b])=>a===0);tournament.index=0;startHumanTournamentPairing();return;}
  runTournamentGame();
 }
-function renderStandings(){
+
+function startHumanTournamentPairing(){
+ if(!tournament)return;
+ if(tournament.index>=tournament.games.length){$("tourneyStatus").textContent="Human tournament games complete. Standings are shown above.";return;}
+ const [a,b]=tournament.games[tournament.index];game.reset();mode="human";human="w";$("mode").value="human";$("color").value="w";$("analysis").textContent="Tournament match "+(tournament.index+1)+" of "+tournament.games.length+": You vs "+tournament.names[b]+". Play as White; Prometheus plays Black.";render();schedule();
+}
+function finishHumanTournamentGame(){
+ if(!tournament?.humanEvent||!tournament.games[tournament.index])return;
+ const [a,b]=tournament.games[tournament.index];
+ if(game.isDraw()){tournament.standings[a].points++;tournament.standings[b].points++;tournament.standings[a].d++;tournament.standings[b].d++;}
+ else{const winner=game.turn()==="w"?b:a,loser=winner===a?b:a;tournament.standings[winner].points+=3;tournament.standings[winner].w++;tournament.standings[loser].l++;}
+ tournament.index++;renderStandings();$("tourneyStatus").textContent="Recorded match result · "+tournament.index+" / "+tournament.games.length+" human games.";
+ startHumanTournamentPairing();
+}
+\nfunction renderStandings(){
  const el=$("standings");el.replaceChildren();if(!tournament)return;
  tournament.standings.slice().sort((a,b)=>b.points-a.points).forEach((s,i)=>{const row=document.createElement("div");row.className="move";row.innerHTML="<span>"+(i+1)+".</span><b></b><span></span>";row.children[1].textContent=s.name;row.children[2].textContent=s.points+" pts";el.append(row);});
 }
