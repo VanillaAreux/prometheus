@@ -45,7 +45,8 @@ function finishHumanTournamentGame(){
  tournament.index++;renderStandings();$("tourneyStatus").textContent="Recorded match result · "+tournament.index+" / "+tournament.games.length+" human games.";
  startHumanTournamentPairing();
 }
-\nfunction renderStandings(){
+
+function renderStandings(){
  const el=$("standings");el.replaceChildren();if(!tournament)return;
  tournament.standings.slice().sort((a,b)=>b.points-a.points).forEach((s,i)=>{const row=document.createElement("div");row.className="move";row.innerHTML="<span>"+(i+1)+".</span><b></b><span></span>";row.children[1].textContent=s.name;row.children[2].textContent=s.points+" pts";el.append(row);});
 }
@@ -62,5 +63,6 @@ async function runTournamentGame(){
  $("tourneyStatus").textContent="Tournament complete · final standings above.";
 }
 $("tourneyStart").onclick=createTournament;
-\nrender();$("engineStatus").textContent="LOADING ENGINE";worker.postMessage({type:"init",id:0});setTimeout(()=>{if(!engineReady&&$("engineStatus").textContent==="LOADING ENGINE"){$("engineStatus").textContent="ENGINE SLOW TO START";$("analysis").textContent="The WebAssembly engine has not responded yet. Check that prometheus.js and prometheus.wasm are both present in this folder.";}},10000);
+
+render();$("engineStatus").textContent="LOADING ENGINE";worker.postMessage({type:"init",id:0});setTimeout(()=>{if(!engineReady&&$("engineStatus").textContent==="LOADING ENGINE"){$("engineStatus").textContent="ENGINE SLOW TO START";$("analysis").textContent="The WebAssembly engine has not responded yet. Check that prometheus.js and prometheus.wasm are both present in this folder.";}},10000);
 const themeButton=$("themeToggle");function setTheme(theme){document.documentElement.dataset.theme=theme;themeButton.textContent=theme==="dark"?"LIGHT MODE":"DARK MODE";}setTheme("dark");themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
