@@ -27,6 +27,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bundle local chess rules
+        run: |
+          npm install --no-save chess.js esbuild
+          npx esbuild web/app.js --bundle --format=esm --outfile=web/app.bundle.js
       - name: Build WebAssembly app
         run: |
           docker run --rm -v "${{ github.workspace }}:/src" -w /src emscripten/emsdk:3.1.64 bash -lc "emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release && cmake --build build-web --parallel && cp build-web/prometheus.js web/prometheus.js && cp build-web/prometheus.wasm web/prometheus.wasm"
