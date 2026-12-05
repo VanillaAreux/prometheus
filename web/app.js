@@ -1,4 +1,4 @@
-import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
+import { Chess } from "chess.js";
 const $=id=>document.getElementById(id),game=new Chess();
 const pieceUrl=p=>"https://lichess1.org/assets/piece/cburnett/"+p.color+p.type.toUpperCase()+".svg";
 const worker=new Worker("./engine-worker.js");
