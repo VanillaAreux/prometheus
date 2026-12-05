@@ -7,7 +7,7 @@ if(EMSCRIPTEN)
   add_executable(prometheus_wasm web/wasm.cpp)
   set_target_properties(prometheus_wasm PROPERTIES OUTPUT_NAME prometheus SUFFIX ".js")
   target_link_options(prometheus_wasm PRIVATE
-    "-sMODULARIZE=1" "-sEXPORT_NAME=createPrometheusModule" "-sENVIRONMENT=worker"
+    "--no-entry" "-sMODULARIZE=1" "-sEXPORT_NAME=createPrometheusModule" "-sENVIRONMENT=worker"
     "-sALLOW_MEMORY_GROWTH=1" "-sINITIAL_MEMORY=67108864"
     "-sEXPORTED_FUNCTIONS=_prometheus_bestmove,_prometheus_evaluate,_prometheus_nodes,_malloc,_free"
     "-sEXPORTED_RUNTIME_METHODS=ccall"
