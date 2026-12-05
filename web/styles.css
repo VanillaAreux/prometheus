@@ -44,3 +44,21 @@ footer a,.cardhead button,.cardhead small{color:#b8d3bd}
 .sq.light:hover,.sq.light:active{background-color:var(--board-light)!important}
 .sq.dark:hover,.sq.dark:active{background-color:var(--board-dark)!important}
 .sq.sel:hover{box-shadow:inset 0 0 0 4px #e5bd50}
+
+
+/* Chess.com-like board states, animation and board palettes */
+:root{--board-light:#f0d9b5;--board-dark:#b58863;--move-yellow:#f7ec5b;--selected-yellow:#f6e65b}
+:root[data-theme="dark"]{--board-light:#e7d6b4;--board-dark:#9b7654}
+.sq.last{background-color:var(--move-yellow)!important;background-image:none!important}
+.sq.sel{background-color:var(--selected-yellow)!important;box-shadow:inset 0 0 0 3px #d0a900}
+.sq.move-animate .piece{animation:piece-arrive .22s cubic-bezier(.2,.8,.2,1)}
+.sq.premove{box-shadow:inset 0 0 0 4px #4b8bd8!important}
+.piece{transition:transform .16s ease,opacity .16s ease;will-change:transform}
+@keyframes piece-arrive{0%{transform:scale(.78);opacity:.55}100%{transform:scale(1);opacity:1}}
+:root[data-board="classic"]{--board-light:#f0d9b5;--board-dark:#b58863}
+:root[data-board="blue"]{--board-light:#dee3e8;--board-dark:#6b8eaa}
+:root[data-board="wood"]{--board-light:#e7cda5;--board-dark:#986744}
+:root[data-board="mono"]{--board-light:#c9ceca;--board-dark:#66736e}
+#standings .move{grid-template-columns:28px 1fr auto}
+#tourneyStatus{min-height:34px}
+@media(prefers-reduced-motion:reduce){.piece,.sq.move-animate .piece{animation:none!important;transition:none!important}}
